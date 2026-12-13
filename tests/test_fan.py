@@ -39,7 +39,9 @@ async def test_startup_steps_off_and_unload(hass, fan_config):
     entry, calls = await setup_fan(hass, fan_config)
     await command(hass, "set_percentage", percentage=50)
     assert calls == ["turn_on"] + ["increase"] * 4
-    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 50
+    state = hass.states.get("fan.bedroom_fan")
+    assert state.attributes["percentage"] == 50
+    assert "assumed_state" not in state.attributes
     await command(hass, "set_percentage", percentage=20)
     assert calls[-3:] == ["decrease"] * 3
     await command(hass, "set_percentage", percentage=0)

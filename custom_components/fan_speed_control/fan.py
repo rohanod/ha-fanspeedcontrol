@@ -55,7 +55,6 @@ class ActionFan(FanEntity, RestoreEntity):
     """Own power/speed state; never call back into this fan's services."""
 
     _attr_should_poll = False
-    _attr_assumed_state = True
     _attr_is_on = False
     _attr_percentage = 0
     _attr_oscillating = False
