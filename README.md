@@ -12,6 +12,8 @@ Requires **Home Assistant 2026.11.0+**. Install as an **Integration** in the bui
 4. Choose the remote and paste the power-on, power-off, speed-up, speed-down, and optional oscillation codes. Save. The fan appears as its own device with a native fan entity.
 5. Later, open **Fan Speed Control → Configure** to edit the saved codes. **Timing and speed behavior** is collapsed by default.
 
+Choose a `remote.*` or `ir.*` entity. Its integration must provide `remote.send_command` or `ir.send_command`, respectively, accepting a `command` string. Use codes supported by that transmitter.
+
 New setup defaults match the existing Bedroom Fan: `remote.bedroom`, ten speeds, the current five Broadlink `b64:` codes, 10% startup speed, one-second command/startup delays, and wrapping disabled. Existing entries show their saved values, including any custom codes; opening or saving the form sends no IR. Clear the optional oscillation field to remove oscillation control.
 
 For a toggle-only power command, paste the same code in both power fields. Paste the full `b64:...` string or a learned command name. Each speed code must move the fan exactly one speed step.

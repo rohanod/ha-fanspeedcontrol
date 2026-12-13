@@ -82,7 +82,12 @@ async def test_reconfigure_preserves_existing_codes(hass, fan_config):
     await hass.async_block_till_done()
 
 
-async def test_configure_options_reload_same_entry(hass, fan_config):
+@pytest.mark.parametrize("domain", ["remote", "ir"])
+async def test_configure_options_reload_same_entry(hass, fan_config, domain):
+    for key in ("turn_on", "turn_off", "increase", "decrease"):
+        step = fan_config[key][0]
+        step["action"] = f"{domain}.send_command"
+        step["data"]["entity_id"] = f"{domain}.bedroom"
     entry = MockConfigEntry(
         domain="fan_speed_control", data=fan_config, title=fan_config["name"]
     )
@@ -102,9 +107,10 @@ async def test_configure_options_reload_same_entry(hass, fan_config):
     calls = []
 
     async def send(call):
+        assert call.data["entity_id"] == [f"{domain}.bedroom"]
         calls.append(call.data["command"])
 
-    hass.services.async_register("remote", "send_command", send)
+    hass.services.async_register(domain, "send_command", send)
     await hass.services.async_call(
         "fan",
         "set_percentage",

@@ -12,6 +12,8 @@ from homeassistant.helpers import selector
 from .config import config_schema
 from .const import DEFAULT_COMMAND_CONFIG, DOMAIN
 
+SEND_ACTIONS = {"remote": "remote.send_command", "ir": "ir.send_command"}
+
 COMMAND_ACTIONS = {
     "power_on_command": "turn_on",
     "power_off_command": "turn_off",
@@ -44,8 +46,6 @@ def command_values(config):
         step = steps[0]
         if set(step) - {"action", "service", "target", "data", "metadata"}:
             return None
-        if step.get("action", step.get("service")) != "remote.send_command":
-            return None
         data = step.get("data", {})
         target = step.get("target", {})
         if set(data) - {"command", "entity_id"} or set(target) - {"entity_id"}:
@@ -54,6 +54,9 @@ def command_values(config):
         if isinstance(remote, list) and len(remote) == 1:
             remote = remote[0]
         if not isinstance(remote, str) or not isinstance(data.get("command"), str):
+            return None
+        send_action = SEND_ACTIONS.get(remote.partition(".")[0])
+        if not send_action or step.get("action", step.get("service")) != send_action:
             return None
         remotes.add(remote)
         result[field] = data["command"]
@@ -66,7 +69,8 @@ def command_values(config):
 def commands_to_config(values):
     """Compile plain codes into the existing action engine's configuration."""
     remote = cv.entity_id(values["remote_entity_id"])
-    if not remote.startswith("remote."):
+    send_action = SEND_ACTIONS.get(remote.partition(".")[0])
+    if not send_action:
         raise vol.Invalid("Select a remote entity")
     config = {
         "name": values["name"],
@@ -81,7 +85,7 @@ def commands_to_config(values):
             raise vol.Invalid("A command is required", path=[field])
         config[action] = [
             {
-                "action": "remote.send_command",
+                "action": send_action,
                 "target": {"entity_id": remote},
                 "data": {"command": command},
             }
@@ -111,7 +115,9 @@ def command_schema(values):
             vol.Required("name", default=values["name"]): selector.TextSelector(),
             vol.Required(
                 "remote_entity_id", default=values["remote_entity_id"]
-            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="remote")),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=list(SEND_ACTIONS))
+            ),
             vol.Required(
                 "speed_count", default=values["speed_count"]
             ): selector.NumberSelector(

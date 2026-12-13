@@ -26,7 +26,7 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "The Broadlink or other remote that sends the commands.",
+          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
           "power_on_command": "Paste the full b64: code or a learned command name.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
@@ -76,7 +76,7 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "The Broadlink or other remote that sends the commands.",
+          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
           "power_on_command": "Paste the full b64: code or a learned command name.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
@@ -136,7 +136,7 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "The Broadlink or other remote that sends the commands.",
+          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
           "power_on_command": "Paste the full b64: code or a learned command name.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
