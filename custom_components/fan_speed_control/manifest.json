@@ -9,5 +9,5 @@
   "iot_class": "assumed_state",
   "issue_tracker": "https://github.com/rohanod/ha-fanspeedcontrol/issues",
   "requirements": ["broadlink-async==1.1.1"],
-  "version": "1.6.0"
+  "version": "1.7.0"
 }
