@@ -35,6 +35,11 @@ def command_values(config):
             for key, default in DEFAULT_COMMAND_CONFIG["timing"].items()
         },
     }
+    if "emitter" in config:
+        result["remote_entity_id"] = config["emitter"]
+        for field, action in COMMAND_ACTIONS.items():
+            result[field] = config.get(action, "")
+        return result
     remotes = set()
     for field, action in COMMAND_ACTIONS.items():
         steps = config.get(action, [])
@@ -70,7 +75,7 @@ def commands_to_config(values):
     """Compile plain codes into the existing action engine's configuration."""
     remote = cv.entity_id(values["remote_entity_id"])
     send_action = SEND_ACTIONS.get(remote.partition(".")[0])
-    if not send_action:
+    if not send_action and not remote.startswith("infrared."):
         raise vol.Invalid("Select a remote entity")
     config = {
         "name": values["name"],
@@ -83,6 +88,10 @@ def commands_to_config(values):
             if action == "oscillate":
                 continue
             raise vol.Invalid("A command is required", path=[field])
+        if not send_action:
+            config["emitter"] = remote
+            config[action] = command
+            continue
         config[action] = [
             {
                 "action": send_action,
@@ -90,7 +99,6 @@ def commands_to_config(values):
                 "data": {"command": command},
             }
         ]
-    config_schema()(config)
     return config
 
 
@@ -116,7 +124,13 @@ def command_schema(values):
             vol.Required(
                 "remote_entity_id", default=values["remote_entity_id"]
             ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=list(SEND_ACTIONS))
+                selector.EntitySelectorConfig(
+                    domain=[*SEND_ACTIONS, "infrared"],
+                    filter=[
+                        {"domain": list(SEND_ACTIONS)},
+                        {"domain": "infrared", "device_class": "emitter"},
+                    ],
+                )
             ),
             vol.Required(
                 "speed_count", default=values["speed_count"]
@@ -181,7 +195,7 @@ class FanConfigurationForm:
             try:
                 if values is not None:
                     draft = commands_to_config(values)
-                config_schema()(draft)
+                config_schema(draft)(draft)
             except vol.Invalid:
                 errors["base"] = "invalid_config"
             else:

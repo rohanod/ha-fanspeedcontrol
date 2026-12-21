@@ -178,3 +178,52 @@ async def test_device_integration_registration(
     assert (
         await async_get_integration(hass, "fan_speed_control")
     ).integration_type == "device"
+
+
+async def test_native_infrared_emitter(hass):
+    from homeassistant.components.infrared import InfraredEmitterEntity
+    from homeassistant.components.infrared.const import DATA_COMPONENT
+
+    sent = []
+
+    class Emitter(InfraredEmitterEntity):
+        entity_id = "infrared.bedroom"
+
+        async def async_send_command(self, command):
+            sent.append(command)
+
+    result = await hass.config_entries.flow.async_init(
+        "fan_speed_control", context={"source": config_entries.SOURCE_USER}
+    )
+    for invalid in ("learned", "b64:!!!!", "b64:JgBIAA==", "b64:sgACABAB"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"remote_entity_id": "infrared.bedroom", "power_on_command": invalid},
+        )
+        assert result["errors"]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "remote_entity_id": "infrared.bedroom",
+            "power_on_command": "b64:JgACABAB",
+            "timing": {"startup_delay": 0, "command_delay": 0},
+        },
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    await hass.data[DATA_COMPONENT].async_add_entities([Emitter()])
+    options = await hass.config_entries.options.async_init(result["result"].entry_id)
+    fields = {str(key): key for key in options["data_schema"].schema}
+    assert fields["remote_entity_id"].default() == "infrared.bedroom"
+    assert fields["power_on_command"].default() == "b64:JgACABAB"
+    assert not sent
+    await hass.services.async_call(
+        "fan",
+        "set_percentage",
+        {"entity_id": "fan.bedroom_fan", "percentage": 20},
+        blocking=True,
+    )
+    assert len(sent) == 2
+    assert sent[0].modulation == 38000
+    assert sent[0].get_raw_timings() == [487, -30]
+    assert sent[1].get_raw_timings()[:2] == [2223, -852]

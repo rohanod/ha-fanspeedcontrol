@@ -3,9 +3,11 @@
   "name": "Fan Speed Control",
   "codeowners": ["@rohanod"],
   "config_flow": true,
+  "dependencies": ["infrared"],
   "documentation": "https://github.com/rohanod/ha-fanspeedcontrol",
   "integration_type": "device",
   "iot_class": "assumed_state",
   "issue_tracker": "https://github.com/rohanod/ha-fanspeedcontrol/issues",
+  "requirements": ["broadlink-async==1.1.1"],
   "version": "1.6.0"
 }

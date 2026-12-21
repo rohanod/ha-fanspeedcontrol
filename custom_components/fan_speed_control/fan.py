@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
+from homeassistant.components.infrared import async_send_command
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.exceptions import HomeAssistantError, TemplateError
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -46,7 +47,8 @@ def choose_direction(current, target, count, wrap_increase, wrap_decrease):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Validate and add a fan without transmitting at startup."""
-    config = config_schema()(dict(entry.options or entry.data))
+    raw = dict(entry.options or entry.data)
+    config = config_schema(raw)(raw)
     entry.runtime_data = ActionFan(hass, entry.entry_id, config)
     async_add_entities([entry.runtime_data])
 
@@ -95,7 +97,7 @@ class ActionFan(FanEntity, RestoreEntity):
                 logger=_LOGGER,
             )
             for key in ("turn_on", "turn_off", "increase", "decrease", "oscillate")
-            if key in self._config
+            if key in self._config and "emitter" not in self._config
         }
         state = await self.async_get_last_state()
         if state and state.state not in (STATE_ON, STATE_OFF):
@@ -155,6 +157,11 @@ class ActionFan(FanEntity, RestoreEntity):
     async def _run(self, action, **variables):
         if self._removing:
             raise HomeAssistantError("Fan is unloading")
+        if emitter := self._config.get("emitter"):
+            await async_send_command(
+                self.hass, emitter, self._config[action], context=self._context
+            )
+            return
         result = await self._scripts[action].async_run(variables, context=self._context)
         if result is None:
             raise HomeAssistantError(f"Fan action {action} did not complete")

@@ -26,8 +26,8 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
-          "power_on_command": "Paste the full b64: code or a learned command name.",
+          "remote_entity_id": "Choose an infrared.* emitter or a remote.* or ir.* transmitter.",
+          "power_on_command": "Infrared emitters require Broadlink b64: codes for every command. Other remotes can also use learned names.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
           "decrease_command": "One press must decrease the fan by one speed step.",
@@ -76,8 +76,8 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
-          "power_on_command": "Paste the full b64: code or a learned command name.",
+          "remote_entity_id": "Choose an infrared.* emitter or a remote.* or ir.* transmitter.",
+          "power_on_command": "Infrared emitters require Broadlink b64: codes for every command. Other remotes can also use learned names.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
           "decrease_command": "One press must decrease the fan by one speed step.",
@@ -136,8 +136,8 @@
           "oscillate_command": "Oscillation code (optional)"
         },
         "data_description": {
-          "remote_entity_id": "Select a remote.* or ir.* entity that supports send_command.",
-          "power_on_command": "Paste the full b64: code or a learned command name.",
+          "remote_entity_id": "Choose an infrared.* emitter or a remote.* or ir.* transmitter.",
+          "power_on_command": "Infrared emitters require Broadlink b64: codes for every command. Other remotes can also use learned names.",
           "power_off_command": "For a power toggle, use the same code as Power on.",
           "increase_command": "One press must increase the fan by one speed step.",
           "decrease_command": "One press must decrease the fan by one speed step.",
