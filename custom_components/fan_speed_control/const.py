@@ -1,6 +1,12 @@
 """Integration constants and the requested bedroom fan defaults."""
 
 DOMAIN = "fan_speed_control"
+SLOT_ACTIONS = {
+    "power": "turn_on",
+    "increase": "increase",
+    "decrease": "decrease",
+    "oscillate": "oscillate",
+}
 
 DEFAULT_COMMAND_CONFIG = {
     "name": "Bedroom Fan",

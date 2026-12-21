@@ -112,7 +112,7 @@
   },
   "options": {
     "step": {
-      "init": {
+      "settings": {
         "title": "Fan remote and codes",
         "description": "Pick your remote and paste its command codes. The Bedroom Fan settings are filled in for new setups; existing fans show their saved settings. Saving does not send commands.",
         "data": {
@@ -160,6 +160,20 @@
               "startup_delay": "Seconds to wait after switching on before changing speed."
             }
           }
+        }
+      },
+      "init": {
+        "title": "Fan Speed Control",
+        "menu_options": {
+          "settings": "Remote, original codes and timing",
+          "playback": "Use learned slots or restore original remote"
+        }
+      },
+      "playback": {
+        "title": "Fan playback",
+        "description": "Current playback in power, up, down and oscillation order\n\n{active}\n\nChoose a tested IR Slot Learner profile to copy its four targets. Reapply after remapping. Original codes stay saved.",
+        "data": {
+          "profile": "Playback source"
         }
       }
     },

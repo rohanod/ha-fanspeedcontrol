@@ -8,6 +8,14 @@ from broadlink_async.remote import parse_packet
 from homeassistant.components.infrared import InfraredCommand
 from homeassistant.helpers import config_validation as cv
 
+from .const import SLOT_ACTIONS
+
+
+def unique_slots(slots):
+    if len(set(slots.values())) != len(slots):
+        raise vol.Invalid("Use distinct playback targets")
+    return slots
+
 
 def finite_delay(value):
     """Reject non-finite and negative delays."""
@@ -50,6 +58,13 @@ def config_schema(config=None):
     return vol.Schema(
         {
             **emitter,
+            vol.Optional("slots"): vol.All(
+                {
+                    vol.Required(key): cv.entity_domain(["button", "switch"])
+                    for key in SLOT_ACTIONS
+                },
+                unique_slots,
+            ),
             vol.Required("name"): vol.All(cv.string, vol.Length(min=1)),
             vol.Required("speed_count", default=10): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=100)

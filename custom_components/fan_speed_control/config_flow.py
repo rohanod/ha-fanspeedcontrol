@@ -10,7 +10,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import selector
 
 from .config import config_schema
-from .const import DEFAULT_COMMAND_CONFIG, DOMAIN
+from .const import DEFAULT_COMMAND_CONFIG, DOMAIN, SLOT_ACTIONS
 
 SEND_ACTIONS = {"remote": "remote.send_command", "ir": "ir.send_command"}
 
@@ -157,6 +157,8 @@ def advanced_schema(values):
     fields = {}
     for key in config_schema().schema:
         name = str(key)
+        if name == "slots":
+            continue
         marker = type(key)(name, default=values[name]) if name in values else key
         if name in ("turn_on", "turn_off", "increase", "decrease", "oscillate"):
             fields[marker] = selector.ActionSelector()
@@ -195,11 +197,13 @@ class FanConfigurationForm:
             try:
                 if values is not None:
                     draft = commands_to_config(values)
+                    if "slots" in current:
+                        draft["slots"] = current["slots"]
                 config_schema(draft)(draft)
             except vol.Invalid:
                 errors["base"] = "invalid_config"
             else:
-                if step == "init":
+                if step == "settings":
                     return self.async_create_entry(title="", data=draft)
                 if entry:
                     return self.async_update_reload_and_abort(
@@ -240,4 +244,56 @@ class FanSpeedControlOptionsFlow(FanConfigurationForm, config_entries.OptionsFlo
     """The integration's normal Configure button."""
 
     async def async_step_init(self, user_input=None):
-        return await self._async_form("init", user_input, self.config_entry)
+        current = self.config_entry.options or self.config_entry.data
+        if "slots" not in current and not self.hass.config_entries.async_entries(
+            "ir_slot_learner"
+        ):
+            return await self.async_step_settings()
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "playback"]
+        )
+
+    async def async_step_settings(self, user_input=None):
+        return await self._async_form("settings", user_input, self.config_entry)
+
+    async def async_step_playback(self, user_input=None):
+        current = dict(self.config_entry.options or self.config_entry.data)
+        profiles = {
+            e.entry_id: e
+            for e in self.hass.config_entries.async_entries("ir_slot_learner")
+        }
+        errors = {}
+        if user_input is not None:
+            choice = user_input["profile"]
+            if choice == "original":
+                current.pop("slots", None)
+            elif choice in profiles:
+                current["slots"] = {
+                    key: profiles[choice].data[key] for key in SLOT_ACTIONS
+                }
+            else:
+                errors["base"] = "invalid_config"
+            if not errors:
+                config_schema(current)(current)
+                return self.async_create_entry(title="", data=current)
+        choices = [{"label": "Original remote and codes", "value": "original"}]
+        for key, entry in profiles.items():
+            choices.append({"label": entry.title, "value": key})
+        return self.async_show_form(
+            step_id="playback",
+            description_placeholders={
+                "active": ", ".join(current["slots"][key] for key in SLOT_ACTIONS)
+                if current.get("slots")
+                else "Original remote and codes"
+            },
+            data_schema=vol.Schema(
+                {
+                    vol.Required("profile"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=choices, mode=selector.SelectSelectorMode.LIST
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+        )

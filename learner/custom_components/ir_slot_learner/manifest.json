@@ -1,0 +1,10 @@
+{
+  "domain": "ir_slot_learner",
+  "name": "IR Slot Learner",
+  "codeowners": ["@rohanod"],
+  "config_flow": true,
+  "documentation": "https://github.com/rohanod/ha-fanspeedcontrol/tree/master/learner",
+  "integration_type": "helper",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}

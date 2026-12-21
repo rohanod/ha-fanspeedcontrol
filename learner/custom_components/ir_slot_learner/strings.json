@@ -1,0 +1,78 @@
+{
+  "title": "IR Slot Learner",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an IR blaster",
+        "description": "Choose the power playback switch or button. For numbered switches start with switch 1. Review all four slots next.",
+        "data": {
+          "name": "Profile name",
+          "power": "Power toggle · playback"
+        }
+      },
+      "slots": {
+        "title": "Map four ON slots",
+        "description": "Pick a different playback switch or button for each command. For learning, choose its ON selector with a study option, a dedicated learn button, or leave blank to arm manually.\n\nTo send from an emitter, choose both source fields. Otherwise use a physical remote. Saving sends nothing. Open Configure to start learning.",
+        "data": {
+          "name": "Profile name",
+          "power": "Power toggle · playback",
+          "learn_power": "Power toggle · learn ON (optional)",
+          "increase": "Speed up · playback",
+          "learn_increase": "Speed up · learn ON (optional)",
+          "decrease": "Speed down · playback",
+          "learn_decrease": "Speed down · learn ON (optional)",
+          "oscillate": "Oscillation toggle · playback",
+          "learn_oscillate": "Oscillation toggle · learn ON (optional)",
+          "fan": "Source fan with saved Broadlink codes",
+          "emitter": "Source IR emitter (for example NanoC6)"
+        }
+      }
+    },
+    "error": {
+      "invalid_slots": "Choose four distinct playback targets and separate ON learning controls. Selects must support study.",
+      "source_pair": "Choose both a source fan and emitter, or leave both empty."
+    },
+    "abort": {
+      "reconfigure_successful": "Slot mapping saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Learn commands",
+        "description": "Choose one command. Registered means a recording exists. Test it to confirm the fan responds. Close this panel when finished.",
+        "data": {
+          "command": "Command and recording status"
+        }
+      },
+      "command": {
+        "title": "{command}",
+        "description": "**{status}** · {target}\n\nLearning control · {control}\n\nSource · {source}\n\n{message}\n\nPoint the source at the blaster. Start learning, then send once or press the remote. Refresh after capture. Test replays the real command without updating fan state.",
+        "data": {
+          "operation": "Next action"
+        }
+      },
+      "confirm": {
+        "title": "Relearn {command}?",
+        "description": "This may overwrite the recording for {target}. Leave unchecked to go back.",
+        "data": {
+          "replace": "Start learning and allow replacement"
+        }
+      }
+    },
+    "error": {
+      "failed": "Action failed. Refresh status and check the selected entities, original b64: code and blaster."
+    }
+  },
+  "selector": {
+    "operation": {
+      "options": {
+        "learn": "Learn this ON slot",
+        "send": "Send once from the source emitter",
+        "test": "Test playback once",
+        "refresh": "Refresh recording status",
+        "back": "Back to all commands"
+      }
+    }
+  }
+}

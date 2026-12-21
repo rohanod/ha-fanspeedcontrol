@@ -31,3 +31,25 @@ calibrate:
     entity:
       integration: fan_speed_control
       domain: fan
+send_training_command:
+  name: Send training command
+  description: Send one original Broadlink code to a learning blaster without changing tracked fan state.
+  target:
+    entity:
+      integration: fan_speed_control
+      domain: fan
+  fields:
+    command:
+      required: true
+      name: Command
+      selector:
+        select:
+          options: [power, increase, decrease, oscillate]
+    emitter:
+      required: true
+      name: Source emitter
+      selector:
+        entity:
+          filter:
+            domain: infrared
+            device_class: emitter

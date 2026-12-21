@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 
-from .const import DOMAIN
+from .const import DOMAIN, SLOT_ACTIONS
 
 PLATFORMS = [Platform.FAN, Platform.BUTTON]
 
@@ -30,6 +30,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 ),
                 vol.Exclusive("percentage_template", "speed"): cv.string,
                 vol.Optional("oscillating"): cv.boolean,
+            },
+        )
+    if not hass.services.has_service(DOMAIN, "send_training_command"):
+        service.async_register_platform_entity_service(
+            hass,
+            DOMAIN,
+            "send_training_command",
+            entity_domain="fan",
+            func="async_send_training_command",
+            schema={
+                vol.Required("command"): vol.In(SLOT_ACTIONS),
+                vol.Required("emitter"): cv.entity_domain("infrared"),
             },
         )
     if not hass.services.has_service(DOMAIN, "calibrate"):

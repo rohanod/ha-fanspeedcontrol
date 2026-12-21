@@ -6,17 +6,19 @@ import math
 from contextlib import asynccontextmanager
 from time import monotonic
 
+import voluptuous as vol
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.components.infrared import async_send_command
 from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.exceptions import HomeAssistantError, TemplateError
+from homeassistant.exceptions import HomeAssistantError, TemplateError, Unauthorized
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.script import Script
 from homeassistant.helpers.template import Template
 
-from .config import config_schema
-from .const import DOMAIN
+from .config import BroadlinkCommand, config_schema
+from .const import DOMAIN, SLOT_ACTIONS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -80,7 +82,7 @@ class ActionFan(FanEntity, RestoreEntity):
         self._lock = asyncio.Lock()
         self._removing = False
         self._scripts = {}
-        if "oscillate" in config:
+        if "oscillate" in config or "slots" in config:
             self._attr_supported_features |= FanEntityFeature.OSCILLATE
 
     async def async_added_to_hass(self):
@@ -97,7 +99,9 @@ class ActionFan(FanEntity, RestoreEntity):
                 logger=_LOGGER,
             )
             for key in ("turn_on", "turn_off", "increase", "decrease", "oscillate")
-            if key in self._config and "emitter" not in self._config
+            if key in self._config
+            and "emitter" not in self._config
+            and "slots" not in self._config
         }
         state = await self.async_get_last_state()
         if state and state.state not in (STATE_ON, STATE_OFF):
@@ -154,9 +158,57 @@ class ActionFan(FanEntity, RestoreEntity):
             finally:
                 self.async_write_ha_state()
 
+    async def async_send_training_command(self, command, emitter):
+        """Transmit one original capture without updating the fan estimate."""
+        async with self._operation():
+            if self._context and self._context.user_id:
+                user = await self.hass.auth.async_get_user(self._context.user_id)
+                if not user or not user.permissions.check_entity(
+                    emitter, POLICY_CONTROL
+                ):
+                    raise Unauthorized(
+                        context=self._context,
+                        entity_id=emitter,
+                        permission=POLICY_CONTROL,
+                    )
+            capture = self._config.get(SLOT_ACTIONS[command])
+            if not isinstance(capture, BroadlinkCommand):
+                if (
+                    not capture
+                    or len(capture) != 1
+                    or capture[0].get("action", capture[0].get("service"))
+                    not in ("remote.send_command", "ir.send_command")
+                ):
+                    raise HomeAssistantError(
+                        "Training needs a single Broadlink IR code"
+                    )
+                try:
+                    capture = BroadlinkCommand(
+                        capture[0].get("data", {}).get("command")
+                    )
+                except vol.Invalid as err:
+                    raise HomeAssistantError(
+                        "Training requires a Broadlink b64: code"
+                    ) from err
+            await async_send_command(self.hass, emitter, capture, context=self._context)
+
     async def _run(self, action, **variables):
         if self._removing:
             raise HomeAssistantError("Fan is unloading")
+        if slots := self._config.get("slots"):
+            target = slots["power" if action in ("turn_on", "turn_off") else action]
+            state = self.hass.states.get(target)
+            if not state or state.state == "unavailable":
+                raise HomeAssistantError(f"IR slot {target} is unavailable")
+            domain = target.split(".", 1)[0]
+            await self.hass.services.async_call(
+                domain,
+                "turn_on" if domain == "switch" else "press",
+                {"entity_id": target},
+                blocking=True,
+                context=self._context,
+            )
+            return
         if emitter := self._config.get("emitter"):
             await async_send_command(
                 self.hass, emitter, self._config[action], context=self._context

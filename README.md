@@ -24,6 +24,10 @@ Manual installation: copy `custom_components/fan_speed_control` into your HA con
 
 Existing entries created with custom action sequences continue to work. If a sequence cannot be represented by one remote and one command per action, Configure retains its native action editor instead of discarding it. These advanced entries may call scripts or other HA actions; use direct script calls so completion can be awaited, and never call the fan recursively from its own actions.
 
+## Learn commands on a second blaster
+
+Install the optional [IR Slot Learner](learner/README.md) to teach four ON slots from a physical remote or an existing fan’s Broadlink codes. After testing, open **Fan Speed Control → Configure → Use learned slots or restore original remote** and select the profile. This keeps the fan entity and its original codes. Choose **Original remote and codes** to switch back.
+
 ## Behavior
 
 - Normal `fan.turn_on`, `fan.turn_off`, `fan.set_percentage`, scenes, and oscillation services.

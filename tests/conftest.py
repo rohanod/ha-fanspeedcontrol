@@ -1,6 +1,15 @@
 """Run against Home Assistant's real test fixtures."""
 
+from pathlib import Path
+
 import pytest
+
+import custom_components
+
+# Load the standalone learner without adding a second domain to the HACS package.
+custom_components.__path__.append(
+    str(Path(__file__).parents[1] / "learner/custom_components")
+)
 
 
 @pytest.fixture
