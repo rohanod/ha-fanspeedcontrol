@@ -18,6 +18,7 @@ DEFAULT_COMMAND_CONFIG = {
     "decrease_command": "b64:JgBIAEkbGTQZGxkbGTQZGxoZGhkZNRk0GTQZNBk0GTQZMxkaGQAM+kkbGTQZGxkbGTQZGxkaGRoZNRk0GTQZNBk0GTQZMxkaGgANBQ==",
     "oscillate_command": "b64:JgBIAEkcGDQZGxkbGTQZGxkaGBoZNRkbGTQZGxk0GRoZGhkaGQAM2kkcGDQZGxkbGTQZGhgbGRoZNRkbGTQZGxk0GRsZGxgbGAANBQ==",
     "timing": {
+        "remembers_speed": True,
         "power_on_percentage": 10,
         "command_delay": 1.0,
         "startup_delay": 1.0,

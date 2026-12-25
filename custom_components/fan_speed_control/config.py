@@ -69,6 +69,7 @@ def config_schema(config=None):
             vol.Required("speed_count", default=10): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=100)
             ),
+            vol.Required("remembers_speed", default=True): cv.boolean,
             vol.Required("power_on_percentage", default=10): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=100)
             ),

@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.components.infrared import async_send_command
-from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.const import STATE_ON
 from homeassistant.exceptions import HomeAssistantError, TemplateError, Unauthorized
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -21,6 +21,7 @@ from .config import BroadlinkCommand, config_schema
 from .const import DOMAIN, SLOT_ACTIONS
 
 _LOGGER = logging.getLogger(__name__)
+CALIBRATE = "Calibrate fan"
 
 
 def percentage_to_step(percentage, count):
@@ -59,7 +60,6 @@ class ActionFan(FanEntity, RestoreEntity):
     """Own power/speed state; never call back into this fan's services."""
 
     _attr_should_poll = False
-    _attr_is_on = False
     _attr_percentage = 0
     _attr_oscillating = False
     _attr_supported_features = (
@@ -82,6 +82,9 @@ class ActionFan(FanEntity, RestoreEntity):
         self._lock = asyncio.Lock()
         self._removing = False
         self._scripts = {}
+        if not config["wrap_increase"]:
+            self._attr_supported_features |= FanEntityFeature.PRESET_MODE
+            self._attr_preset_modes = [CALIBRATE]
         if "oscillate" in config or "slots" in config:
             self._attr_supported_features |= FanEntityFeature.OSCILLATE
 
@@ -104,34 +107,18 @@ class ActionFan(FanEntity, RestoreEntity):
             and "slots" not in self._config
         }
         state = await self.async_get_last_state()
-        if state and state.state not in (STATE_ON, STATE_OFF):
-            self._attr_is_on = None
-            self._attr_percentage = None
-        if state and state.state in (
-            STATE_ON,
-            STATE_OFF,
-        ):
-            self._attr_is_on = state.state == STATE_ON
-            percentage = state.attributes.get("percentage")
-            self._attr_percentage = (
-                (
-                    percentage
-                    if isinstance(percentage, (int, float)) and 1 <= percentage <= 100
-                    else None
-                )
-                if self._attr_is_on
-                else 0
-            )
-            self._attr_oscillating = state.attributes.get("oscillating", False) is True
         if state:
-            last_percentage = state.attributes.get("last_percentage")
-            if self._attr_is_on and self._attr_percentage is not None:
-                last_percentage = self._attr_percentage
-            if (
-                isinstance(last_percentage, (int, float))
-                and 1 <= last_percentage <= 100
-            ):
-                self._last_percentage = last_percentage
+            for key in ("last_percentage", "percentage"):
+                value = state.attributes.get(key)
+                if key == "percentage" and state.state != STATE_ON:
+                    continue
+                if isinstance(value, (int, float)) and 1 <= value <= 100:
+                    self._last_percentage = value
+            # Match HA's displayed power state, including legacy unknown restores.
+            self._attr_percentage = (
+                self._last_percentage if state.state == STATE_ON else 0
+            )
+            self._attr_oscillating = state.attributes.get("oscillating") is True
 
     @property
     def extra_state_attributes(self):
@@ -218,14 +205,18 @@ class ActionFan(FanEntity, RestoreEntity):
         if result is None:
             raise HomeAssistantError(f"Fan action {action} did not complete")
 
+    async def async_set_preset_mode(self, preset_mode):
+        """Expose the one-shot action in the native fan dialog."""
+        self._valid_preset_mode_or_raise(preset_mode)
+        await self.async_calibrate()
+
     async def async_turn_on(self, percentage=None, preset_mode=None, **kwargs):
+        if preset_mode is not None:
+            await self.async_set_preset_mode(preset_mode)
+            return
         async with self._operation():
             await self._set_percentage(
-                percentage
-                if percentage is not None
-                else (
-                    self._attr_percentage if self._attr_is_on else self._last_percentage
-                )
+                self._last_percentage if percentage is None else percentage
             )
 
     async def async_turn_off(self, **kwargs):
@@ -236,56 +227,47 @@ class ActionFan(FanEntity, RestoreEntity):
         async with self._operation():
             await self._set_percentage(percentage)
 
-    async def _set_percentage(self, percentage):
-        if percentage is None:
-            raise HomeAssistantError(
-                "Speed unknown; turn the fan off then on to resynchronize"
-            )
-        target = percentage_to_step(percentage, self.speed_count)
-        try:
-            if target == 0:
-                if self._attr_is_on is not False:
-                    await self._run("turn_off")
-                self._attr_is_on = False
-                self._attr_percentage = 0
-                return
-            if self._attr_is_on is None:
-                raise HomeAssistantError(
-                    "Power unknown; verify physical state before retrying"
-                )
-            if not self._attr_is_on:
-                await self._run("turn_on")
-                self._attr_is_on = True
-                self._attr_percentage = self._config["power_on_percentage"]
-                await asyncio.sleep(self._config["startup_delay"])
-            if self._attr_percentage is None:
-                raise HomeAssistantError(
-                    "Speed unknown; turn the fan off then on to resynchronize"
-                )
-            current = percentage_to_step(self._attr_percentage, self.speed_count)
-            direction, presses = choose_direction(
-                current,
-                target,
-                self.speed_count,
-                self._config["wrap_increase"],
-                self._config["wrap_decrease"],
-            )
-            for index in range(presses):
-                await self._run(direction)
-                if index + 1 < presses:
-                    await asyncio.sleep(self._config["command_delay"])
-            self._attr_percentage = step_to_percentage(target, self.speed_count)
+    def _record_step(self, step):
+        self._attr_percentage = step_to_percentage(step, self.speed_count)
+        if step:
             self._last_percentage = self._attr_percentage
-        except (Exception, asyncio.CancelledError):
-            self._attr_percentage = None
-            # Even a service error can occur after transmission. Never claim power.
-            if target == 0 or self._attr_is_on is False:
-                self._attr_is_on = None
-            raise
+
+    async def _set_percentage(self, percentage):
+        target = percentage_to_step(percentage, self.speed_count)
+        if target == 0:
+            if self.is_on:
+                await self._run("turn_off")
+                self._record_step(0)
+            return
+        if not self.is_on:
+            await self._run("turn_on")
+            startup = (
+                self._last_percentage
+                if self._config["remembers_speed"]
+                else self._config["power_on_percentage"]
+            )
+            self._record_step(percentage_to_step(startup, self.speed_count))
+            await asyncio.sleep(self._config["startup_delay"])
+        current = percentage_to_step(self._attr_percentage, self.speed_count)
+        direction, presses = choose_direction(
+            current,
+            target,
+            self.speed_count,
+            self._config["wrap_increase"],
+            self._config["wrap_decrease"],
+        )
+        delta = 1 if direction == "increase" else -1
+        for index in range(presses):
+            await self._run(direction)
+            # Keep completed presses even if the next command fails or is cancelled.
+            current = (current - 1 + delta) % self.speed_count + 1
+            self._record_step(current)
+            if index + 1 < presses:
+                await asyncio.sleep(self._config["command_delay"])
 
     async def async_oscillate(self, oscillating):
         async with self._operation():
-            if not self._attr_is_on:
+            if not self.is_on:
                 raise HomeAssistantError("Turn the fan on before changing oscillation")
             if self._attr_oscillating == oscillating:
                 return
@@ -318,36 +300,31 @@ class ActionFan(FanEntity, RestoreEntity):
                     raise HomeAssistantError(
                         "Synchronization template must return a percentage from 0 to 100"
                     )
-            self._attr_is_on = percentage > 0
-            self._attr_percentage = step_to_percentage(
-                percentage_to_step(percentage, self.speed_count), self.speed_count
-            )
+            self._record_step(percentage_to_step(percentage, self.speed_count))
             if not percentage:
                 self._attr_oscillating = False
             elif oscillating is not None:
                 self._attr_oscillating = oscillating
-            if percentage:
-                self._last_percentage = self._attr_percentage
 
     async def async_calibrate(self):
         """Speed-up powers on the fan and drives it to the maximum speed."""
         async with self._operation():
             if self._config["wrap_increase"]:
                 raise HomeAssistantError("Cannot calibrate a direction that wraps")
+            self._attr_preset_mode = CALIBRATE
+            self.async_write_ha_state()
             try:
                 deadline = monotonic() + 10
                 presses = 0
                 # The first up command may only power on a stopped fan.
                 while monotonic() < deadline or presses < self.speed_count:
                     await self._run("increase")
-                    self._attr_is_on = True
+                    current = percentage_to_step(
+                        self._attr_percentage, self.speed_count
+                    )
+                    self._record_step(min(current + 1, self.speed_count))
                     presses += 1
                     if self._config["command_delay"]:
                         await asyncio.sleep(self._config["command_delay"])
-                self._attr_percentage = 100
-                self._last_percentage = self._attr_percentage
-            except (Exception, asyncio.CancelledError):
-                self._attr_percentage = None
-                if self._attr_is_on is not True:
-                    self._attr_is_on = None
-                raise
+            finally:
+                self._attr_preset_mode = None

@@ -11,6 +11,7 @@
           "power_on_percentage": "Speed after power on (%)",
           "command_delay": "Delay between speed commands (seconds)",
           "startup_delay": "Delay after power on (seconds)",
+          "remembers_speed": "Fan remembers its speed when switched off",
           "wrap_increase": "Increasing wraps from maximum to minimum",
           "wrap_decrease": "Decreasing wraps from minimum to maximum",
           "turn_on": "Power on actions",
@@ -41,11 +42,12 @@
               "power_on_percentage": "Speed after power on (%)",
               "command_delay": "Delay between speed commands (seconds)",
               "startup_delay": "Delay after power on (seconds)",
+              "remembers_speed": "Fan remembers its speed when switched off",
               "wrap_increase": "Increasing wraps from maximum to minimum",
               "wrap_decrease": "Decreasing wraps from minimum to maximum"
             },
             "data_description": {
-              "power_on_percentage": "The physical speed immediately after switching on. IR cannot detect it.",
+              "power_on_percentage": "Used before the first saved speed, or on every start if speed memory is disabled.",
               "command_delay": "Seconds between repeated speed presses.",
               "startup_delay": "Seconds to wait after switching on before changing speed."
             }
@@ -61,6 +63,7 @@
           "power_on_percentage": "Speed after power on (%)",
           "command_delay": "Delay between speed commands (seconds)",
           "startup_delay": "Delay after power on (seconds)",
+          "remembers_speed": "Fan remembers its speed when switched off",
           "wrap_increase": "Increasing wraps from maximum to minimum",
           "wrap_decrease": "Decreasing wraps from minimum to maximum",
           "turn_on": "Power on actions",
@@ -91,11 +94,12 @@
               "power_on_percentage": "Speed after power on (%)",
               "command_delay": "Delay between speed commands (seconds)",
               "startup_delay": "Delay after power on (seconds)",
+              "remembers_speed": "Fan remembers its speed when switched off",
               "wrap_increase": "Increasing wraps from maximum to minimum",
               "wrap_decrease": "Decreasing wraps from minimum to maximum"
             },
             "data_description": {
-              "power_on_percentage": "The physical speed immediately after switching on. IR cannot detect it.",
+              "power_on_percentage": "Used before the first saved speed, or on every start if speed memory is disabled.",
               "command_delay": "Seconds between repeated speed presses.",
               "startup_delay": "Seconds to wait after switching on before changing speed."
             }
@@ -121,6 +125,7 @@
           "power_on_percentage": "Speed after power on (%)",
           "command_delay": "Delay between speed commands (seconds)",
           "startup_delay": "Delay after power on (seconds)",
+          "remembers_speed": "Fan remembers its speed when switched off",
           "wrap_increase": "Increasing wraps from maximum to minimum",
           "wrap_decrease": "Decreasing wraps from minimum to maximum",
           "turn_on": "Power on actions",
@@ -151,11 +156,12 @@
               "power_on_percentage": "Speed after power on (%)",
               "command_delay": "Delay between speed commands (seconds)",
               "startup_delay": "Delay after power on (seconds)",
+              "remembers_speed": "Fan remembers its speed when switched off",
               "wrap_increase": "Increasing wraps from maximum to minimum",
               "wrap_decrease": "Decreasing wraps from minimum to maximum"
             },
             "data_description": {
-              "power_on_percentage": "The physical speed immediately after switching on. IR cannot detect it.",
+              "power_on_percentage": "Used before the first saved speed, or on every start if speed memory is disabled.",
               "command_delay": "Seconds between repeated speed presses.",
               "startup_delay": "Seconds to wait after switching on before changing speed."
             }

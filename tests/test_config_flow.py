@@ -150,7 +150,7 @@ async def test_complex_legacy_actions_are_preserved(hass, fan_config):
         result["flow_id"], fan_config
     )
     assert result["type"] == FlowResultType.CREATE_ENTRY
-    assert result["data"] == fan_config
+    assert result["data"] == {**fan_config, "remembers_speed": True}
 
 
 async def test_reject_invalid_runtime_config(hass, fan_config):

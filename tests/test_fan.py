@@ -87,7 +87,7 @@ async def test_failed_command_does_not_claim_target(hass, fan_config):
     hass.services.async_register("remote", "send_command", fail)
     with pytest.raises(HomeAssistantError):
         await command(hass, "set_percentage", percentage=50)
-    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] is None
+    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 10
 
 
 async def test_oscillation_receives_desired_state(hass, fan_config):
@@ -142,7 +142,7 @@ async def test_recover_speed_failure_by_sync(hass, fan_config):
     hass.services.async_register("remote", "send_command", fail)
     with pytest.raises(HomeAssistantError):
         await command(hass, "set_percentage", percentage=50)
-    with pytest.raises(HomeAssistantError, match="Speed unknown"):
+    with pytest.raises(HomeAssistantError, match="lost command"):
         await command(hass, "set_percentage", percentage=50)
     await hass.services.async_call(
         "fan_speed_control",
@@ -157,11 +157,58 @@ async def test_recover_speed_failure_by_sync(hass, fan_config):
     assert hass.states.get("fan.bedroom_fan").state == "off"
 
 
-async def test_restore_unknown_does_not_assume_off(hass, fan_config):
-    _, calls = await setup_fan(hass, fan_config, State("fan.bedroom_fan", "unknown"))
-    with pytest.raises(HomeAssistantError, match="Power unknown"):
-        await command(hass, "turn_on")
+@pytest.mark.parametrize("previous", ["unknown", "unavailable"])
+async def test_restore_unknown_allows_retry(hass, fan_config, previous):
+    _, calls = await setup_fan(hass, fan_config, State("fan.bedroom_fan", previous))
     assert calls == []
+    await command(hass, "turn_on")
+    assert calls == ["turn_on"]
+
+
+async def test_retry_after_failed_toggle_and_partial_speed_change(hass, fan_config):
+    _, calls = await setup_fan(hass, fan_config)
+
+    async def send(call):
+        calls.append(call.data["command"])
+        if len(calls) in (1, 4, 6):
+            raise HomeAssistantError("lost command")
+
+    hass.services.async_register("remote", "send_command", send)
+    for expected in [0, 20]:
+        with pytest.raises(HomeAssistantError, match="lost command"):
+            await command(hass, "set_percentage", percentage=30)
+        assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == expected
+    await command(hass, "set_percentage", percentage=30)
+    with pytest.raises(HomeAssistantError, match="lost command"):
+        await command(hass, "turn_off")
+    await command(hass, "turn_off")
+    assert calls == [
+        "turn_on",
+        "turn_on",
+        "increase",
+        "increase",
+        "increase",
+        "turn_off",
+        "turn_off",
+    ]
+
+
+@pytest.mark.parametrize("service", ["turn_on", "set_preset_mode"])
+async def test_calibrate_from_dialog(hass, fan_config, service):
+    from unittest.mock import patch
+
+    _, calls = await setup_fan(hass, fan_config)
+    assert hass.states.get("fan.bedroom_fan").attributes["preset_modes"] == [
+        "Calibrate fan"
+    ]
+    with patch(
+        "custom_components.fan_speed_control.fan.monotonic", side_effect=[0, *range(11)]
+    ):
+        await command(hass, service, preset_mode="Calibrate fan")
+    assert calls == ["increase"] * 10
+    state = hass.states.get("fan.bedroom_fan")
+    assert state.attributes["percentage"] == 100
+    assert state.attributes["preset_mode"] is None
 
 
 async def test_registry_rename_keeps_actions_usable(hass, fan_config, entity_registry):
@@ -204,7 +251,7 @@ async def test_turn_on_resumes_previous_speed(hass, fan_config, off_service):
     assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 0
     calls.clear()
     await command(hass, "turn_on")
-    assert calls == ["turn_on"] + ["increase"] * 5
+    assert calls == ["turn_on"]
     assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 60
 
 
@@ -216,12 +263,24 @@ async def test_off_speed_survives_reload_and_explicit_target_wins(hass, fan_conf
     await hass.async_block_till_done()
     calls.clear()
     await command(hass, "turn_on")
-    assert calls == ["turn_on"] + ["increase"] * 6
+    assert calls == ["turn_on"]
     await command(hass, "turn_off")
     calls.clear()
     await command(hass, "turn_on", percentage=30)
-    assert calls == ["turn_on", "increase", "increase"]
+    assert calls == ["turn_on"] + ["decrease"] * 4
     assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 30
+
+
+@pytest.mark.parametrize("remembers, extra", [(True, 0), (False, 9)])
+async def test_full_speed_power_toggle(hass, fan_config, remembers, extra):
+    fan_config["remembers_speed"] = remembers
+    _, calls = await setup_fan(
+        hass, fan_config, State("fan.bedroom_fan", "off", {"last_percentage": 100})
+    )
+    await command(hass, "turn_on")
+    await command(hass, "turn_on", percentage=100)
+    assert calls == ["turn_on"] + ["increase"] * extra
+    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 100
 
 
 async def test_saved_off_speed_restores_without_transmitting(hass, fan_config):
@@ -232,7 +291,7 @@ async def test_saved_off_speed_restores_without_transmitting(hass, fan_config):
     )
     assert calls == []
     await command(hass, "turn_on")
-    assert calls == ["turn_on"] + ["increase"] * 7
+    assert calls == ["turn_on"]
 
 
 @pytest.mark.parametrize("initial_state", ["on", "off", "unknown"])
@@ -273,7 +332,7 @@ async def test_calibration_refuses_wrapping(hass, fan_config):
     assert calls == []
 
 
-async def test_calibration_failure_invalidates_speed(hass, fan_config):
+async def test_calibration_failure_preserves_speed(hass, fan_config):
     await setup_fan(hass, fan_config)
     await command(hass, "turn_on")
 
@@ -288,7 +347,7 @@ async def test_calibration_failure_invalidates_speed(hass, fan_config):
             {"entity_id": "fan.bedroom_fan"},
             blocking=True,
         )
-    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] is None
+    assert hass.states.get("fan.bedroom_fan").attributes["percentage"] == 10
 
 
 async def test_sync_action_template_rejects_unavailable(hass, fan_config):

@@ -108,7 +108,7 @@ def command_schema(values):
     for key, value in values["timing"].items():
         timing[vol.Required(key, default=value)] = (
             selector.BooleanSelector()
-            if key.startswith("wrap_")
+            if isinstance(value, bool)
             else selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=0 if key.endswith("delay") else 1,
@@ -162,7 +162,7 @@ def advanced_schema(values):
         marker = type(key)(name, default=values[name]) if name in values else key
         if name in ("turn_on", "turn_off", "increase", "decrease", "oscillate"):
             fields[marker] = selector.ActionSelector()
-        elif name.startswith("wrap_"):
+        elif name.startswith("wrap_") or name == "remembers_speed":
             fields[marker] = selector.BooleanSelector()
         elif name == "name":
             fields[marker] = selector.TextSelector()
