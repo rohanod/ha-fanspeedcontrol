@@ -3,3 +3,4 @@ pytest-homeassistant==2026.11.0
 ruff==0.17.4
 infrared-protocols==10.5.0
 broadlink-async==1.4.1
+habluetooth==7.1.2
